@@ -18,10 +18,14 @@ class handler(BaseHTTPRequestHandler):
             return
 
         try:
-            if not state.acquire_cron_lock():
+            lock_token = state.acquire_cron_lock()
+            if lock_token is None:
                 self._respond(200, {"ok": True, "skipped": "another cron run is active"})
                 return
-            succeeded = run_pipeline()
+            try:
+                succeeded = run_pipeline()
+            finally:
+                state.release_cron_lock(lock_token)
         except Exception as exc:
             self._respond(500, {"ok": False, "error": str(exc)})
             return

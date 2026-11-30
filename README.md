@@ -76,6 +76,7 @@ processed-video history because Vercel function filesystems are temporary.
    - `DRIVE_FOLDER_ID`
    - `GOOGLE_TOKEN_JSON` — the complete contents of your local `token.json`
    - `CRON_SECRET` — a random string of at least 16 characters
+   - `YOUTUBE_TEST_MODE=true` — forces test uploads to be private
    - `YOUTUBE_PRIVACY` and `YOUTUBE_CATEGORY_ID` if you want to override defaults
 
    You can also set `OPENAI_MODEL`, `OPENAI_TRANSCRIPTION_MODEL`, and
@@ -95,6 +96,23 @@ The cron endpoint checks `CRON_SECRET` and uses a short Redis lock to avoid two
 overlapping deliveries uploading the same file. Vercel does not retry a failed
 cron invocation; check the function logs and the next daily run will retry any
 Drive video that wasn't marked processed.
+
+### Temporary five-minute testing
+
+The included `.github/workflows/test-polling.yml` workflow triggers the protected
+Vercel endpoint every five minutes and also supports manual runs from GitHub's
+Actions tab. Add these repository Actions secrets in GitHub:
+
+- `CRON_SECRET` — the same value configured in Vercel
+- `VERCEL_CRON_URL` — the production deployment base URL, such as
+  `https://your-project.vercel.app` (without `/api/cron`)
+
+Keep `YOUTUBE_TEST_MODE=true` in Vercel and redeploy. The uploader will keep all
+test videos private regardless of `YOUTUBE_PRIVACY`. GitHub scheduled runs can
+be delayed, so this is an approximately five-minute polling interval. Once
+testing is complete, disable or delete the GitHub workflow and set
+`YOUTUBE_TEST_MODE=false` in Vercel before redeploying to restore
+`YOUTUBE_PRIVACY` behavior.
 
 ## Metadata behavior
 

@@ -27,7 +27,7 @@ def upload(video_path: Path, meta: dict) -> str:
             "categoryId": config.YOUTUBE_CATEGORY_ID,
         },
         "status": {
-            "privacyStatus": config.YOUTUBE_PRIVACY,
+            "privacyStatus": "private" if config.YOUTUBE_TEST_MODE else config.YOUTUBE_PRIVACY,
             "selfDeclaredMadeForKids": False,
         },
     }

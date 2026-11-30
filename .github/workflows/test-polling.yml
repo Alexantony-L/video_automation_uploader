@@ -1,0 +1,22 @@
+name: Temporary five-minute video polling
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-vercel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the protected Vercel pipeline
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          VERCEL_CRON_URL: ${{ secrets.VERCEL_CRON_URL }}
+        run: |
+          test -n "$CRON_SECRET"
+          test -n "$VERCEL_CRON_URL"
+          curl --fail-with-body --silent --show-error \
+            --request GET \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "${VERCEL_CRON_URL%/}/api/cron"
