@@ -8,9 +8,6 @@ import argparse
 import logging
 import sys
 
-from apscheduler.schedulers.blocking import BlockingScheduler
-from apscheduler.triggers.cron import CronTrigger
-
 import analyzer
 import config
 import drive_client
@@ -65,6 +62,11 @@ def run_pipeline(dry_run: bool = False) -> bool:
 
 
 def main() -> None:
+    # The Vercel function imports run_pipeline from this module; keep the local
+    # long-running scheduler dependency out of serverless imports.
+    from apscheduler.schedulers.blocking import BlockingScheduler
+    from apscheduler.triggers.cron import CronTrigger
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--now", action="store_true", help="run once immediately")
     parser.add_argument("--dry-run", action="store_true", help="generate metadata only, no upload")
