@@ -239,8 +239,12 @@ def generate_metadata(video_path: Path) -> dict:
     hashtags = _clean_hashtags(meta.hashtags)
     title = meta.title.strip()
     title = re.sub(r"#\w+", "", title).strip()
-    if len(title) > 70:
-        title = title[:67].rstrip() + "..."
+    title_hashtags = ["#Shorts"]
+    if hashtags:
+        title_hashtags.append(hashtags[0])
+    title_suffix = " " + " ".join(title_hashtags)
+    title = title[: max(0, 100 - len(title_suffix))].rstrip()
+    title = f"{title}{title_suffix}".strip()
 
     description = meta.description.strip()
     missing_hashtags = [tag for tag in hashtags if tag.lower() not in description.lower()]

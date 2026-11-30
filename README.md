@@ -111,10 +111,12 @@ redeploy. The old token does not grant permission to trash files.
 ## Metadata behavior
 
 The prompt asks the model to use only details evident from the clip. It creates
-a clean title without hashtags, a short description with clip-specific
-hashtags, and plain search tags. The application adds `#Shorts` to the
-description and passes the title, description, and tags to the existing YouTube
-uploader. Metadata is saved with the uploaded video's ID in `processed.json`.
+a clean title, a short description with clip-specific hashtags, and plain
+search tags. The application appends `#Shorts` and the first clip-specific
+hashtag to the title, keeping it within YouTube's 100-character limit. It also
+adds `#Shorts` to the description and passes the title, description, and tags
+to the YouTube uploader. Metadata is saved with the uploaded video's ID in
+`processed.json`.
 
 ## Project files
 
