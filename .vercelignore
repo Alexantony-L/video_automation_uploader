@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+token.json
+client_secret*.json
+venv/
+downloads/
+__pycache__/
+*.py[cod]
+automation.log
