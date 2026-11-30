@@ -35,13 +35,14 @@ metadata and records the upload in `processed.json`.
    OAuth consent, create a Desktop app OAuth client, and save its JSON as
    `client_secret.json` in this folder.
 
-4. Authenticate once:
+4. Authenticate once with the required Drive and YouTube permissions:
 
    ```bash
    python google_auth.py
    ```
 
-   This creates `token.json` for Drive read access and YouTube upload access.
+   This creates `token.json` for Drive listing, downloading, moving uploads to
+   Trash, and YouTube upload access.
 
 ## Run
 
@@ -50,17 +51,17 @@ metadata and records the upload in `processed.json`.
   kept for inspection.
 - `python main.py --now` runs the full download, analysis, and upload pipeline
   once.
-- `python main.py` uploads new video(s) immediately, then waits for the
-  configured daily upload time and continues running.
+- `python main.py` waits for the configured daily times and runs the pipeline
+  at each time. Use `--now` to run immediately.
 
-The scheduler uses `UPLOAD_HOUR`, `UPLOAD_MINUTE`, and `TIMEZONE` from `.env`.
-Logs are written to `automation.log`. `VIDEOS_PER_RUN` controls how many new
-videos are handled per run.
+The local scheduler uses `UPLOAD_TIMES` and `TIMEZONE` from `.env`. Logs are
+written to `automation.log`. `VIDEOS_PER_RUN` controls local runs; Vercel runs
+one video at each scheduled time.
 
 ## Deploy to Vercel
 
-Vercel runs the pipeline through a protected Python function and one daily
-Cron Job. The function uses `/tmp` for downloads, and Upstash Redis stores the
+Vercel runs the pipeline through a protected Python function and two daily
+Cron Jobs. The function uses `/tmp` for downloads, and Upstash Redis stores the
 processed-video history because Vercel function filesystems are temporary.
 
 1. Push the project to a Git repository and import it into Vercel. `.gitignore`
@@ -76,44 +77,36 @@ processed-video history because Vercel function filesystems are temporary.
    - `DRIVE_FOLDER_ID`
    - `GOOGLE_TOKEN_JSON` — the complete contents of your local `token.json`
    - `CRON_SECRET` — a random string of at least 16 characters
-   - `YOUTUBE_TEST_MODE=true` — forces test uploads to be private
+   - `YOUTUBE_TEST_MODE=false` (set true to force private test uploads)
    - `YOUTUBE_PRIVACY` and `YOUTUBE_CATEGORY_ID` if you want to override defaults
 
-   You can also set `OPENAI_MODEL`, `OPENAI_TRANSCRIPTION_MODEL`, and
-   `VIDEOS_PER_RUN`. Vercel's scheduled function uses the cron schedule in
-   `vercel.json`, rather than the local APScheduler settings.
-4. Deploy to **Production**. Vercel registers the daily cron on production
-   deployments. Its `30 10 * * *` schedule is 10:30 UTC (4:00 PM India time).
-   Hobby plan cron jobs may run at any point within that hour; other plans run
-   within the specified minute.
+   You can also set `OPENAI_MODEL` and `OPENAI_TRANSCRIPTION_MODEL`. Each Vercel
+   cron invocation handles exactly one video; local `VIDEOS_PER_RUN` does not
+   change this.
+4. Deploy to **Production**. Vercel registers the two daily cron jobs on
+   production deployments: 05:30 UTC (11:00 AM India time) and 10:30 UTC
+   (4:00 PM India time). Hobby cron jobs may run at any point within the
+   scheduled hour; other plans run within the specified minute.
 
 The first Vercel run seeds Redis from `processed.json`, then stores future
 upload history there. Google OAuth refreshes the token from `GOOGLE_TOKEN_JSON`;
 if your OAuth consent screen is still in Testing, refresh tokens may expire
 after seven days, so publish the OAuth app for uninterrupted automation.
 
-The cron endpoint checks `CRON_SECRET` and uses a short Redis lock to avoid two
-overlapping deliveries uploading the same file. Vercel does not retry a failed
-cron invocation; check the function logs and the next daily run will retry any
-Drive video that wasn't marked processed.
+The cron endpoint checks `CRON_SECRET` and uses a Redis lock to avoid overlapping
+runs. Each run chooses one unprocessed Drive video at random. After YouTube
+accepts the upload, the source is moved to Drive Trash. If cleanup fails, the
+upload remains recorded and a later run retries cleanup without uploading the
+video again. Trashed videos can be restored from Drive Trash for 30 days.
+Vercel does not retry failed cron invocations; the next scheduled run retries
+unprocessed videos.
 
-### Temporary five-minute testing
+### Drive authorization update
 
-The included `.github/workflows/test-polling.yml` workflow triggers the protected
-Vercel endpoint every five minutes and also supports manual runs from GitHub's
-Actions tab. Add these repository Actions secrets in GitHub:
-
-- `CRON_SECRET` — the same value configured in Vercel
-- `VERCEL_PROTECTION_BYPASS` — create this in Vercel under **Project Settings → Deployment Protection → Protection Bypass for Automation**
-- `VERCEL_CRON_URL` — the production deployment base URL, such as
-  `https://your-project.vercel.app` (without `/api/cron`)
-
-Keep `YOUTUBE_TEST_MODE=true` in Vercel and redeploy. The uploader will keep all
-test videos private regardless of `YOUTUBE_PRIVACY`. GitHub scheduled runs can
-be delayed, so this is an approximately five-minute polling interval. Once
-testing is complete, disable or delete the GitHub workflow and set
-`YOUTUBE_TEST_MODE=false` in Vercel before redeploying to restore
-`YOUTUBE_PRIVACY` behavior.
+Moving source videos to Trash requires the Google Drive management scope. Run
+`python google_auth.py` locally to authorize the updated scope, then replace
+`GOOGLE_TOKEN_JSON` in Vercel with the newly generated `token.json` contents and
+redeploy. The old token does not grant permission to trash files.
 
 ## Metadata behavior
 

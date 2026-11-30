@@ -8,7 +8,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 import config
 
 SCOPES = [
-    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/drive",
     "https://www.googleapis.com/auth/youtube.upload",
 ]
 
@@ -16,14 +16,20 @@ SCOPES = [
 def get_credentials() -> Credentials:
     creds = None
     if config.TOKEN_FILE.exists():
-        creds = Credentials.from_authorized_user_file(str(config.TOKEN_FILE), SCOPES)
+        creds = Credentials.from_authorized_user_file(str(config.TOKEN_FILE))
     elif config.GOOGLE_TOKEN_JSON:
         try:
-            creds = Credentials.from_authorized_user_info(
-                json.loads(config.GOOGLE_TOKEN_JSON), SCOPES
-            )
+            creds = Credentials.from_authorized_user_info(json.loads(config.GOOGLE_TOKEN_JSON))
         except (json.JSONDecodeError, ValueError) as exc:
             raise RuntimeError("GOOGLE_TOKEN_JSON must contain the complete token.json contents.") from exc
+
+    if creds and not set(SCOPES).issubset(set(creds.scopes or [])):
+        if config.ON_VERCEL:
+            raise RuntimeError(
+                "GOOGLE_TOKEN_JSON lacks the Drive permission needed to trash uploaded videos. "
+                "Re-authenticate locally with the updated scopes and replace GOOGLE_TOKEN_JSON in Vercel."
+            )
+        creds = None  # Run the local OAuth flow again to grant the added Drive permission.
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:

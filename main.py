@@ -1,6 +1,6 @@
 """Entry point.
 
-  python main.py             -> upload new video(s) now, then run daily at 4 PM
+  python main.py             -> run daily at 11 AM and 4 PM
   python main.py --now       -> run the pipeline once, right now
   python main.py --dry-run   -> download + generate title/description, do NOT upload
 """
@@ -22,12 +22,24 @@ logging.basicConfig(
 log = logging.getLogger("main")
 
 
-def run_pipeline(dry_run: bool = False) -> bool:
+def run_pipeline(dry_run: bool = False, videos_per_run: int | None = None) -> bool:
     log.info("=== Pipeline started ===")
     succeeded = True
     try:
         config.validate()
-        videos = drive_client.list_new_videos(config.VIDEOS_PER_RUN)
+        # Retry source cleanup for uploads that succeeded but could not be
+        # moved to Drive Trash on an earlier run.
+        for file_id, info in state.load().items():
+            if isinstance(info, dict) and info.get("drive_delete_pending"):
+                try:
+                    drive_client.move_to_trash(file_id)
+                    state.mark_drive_delete_complete(file_id)
+                    log.info("Moved previously uploaded Drive video %s to Trash.", file_id)
+                except Exception:
+                    log.exception("Could not move previously uploaded Drive video %s to Trash; will retry.", file_id)
+
+        limit = config.VIDEOS_PER_RUN if videos_per_run is None else videos_per_run
+        videos = drive_client.list_new_videos(limit)
         if not videos:
             log.info("No new videos in the Drive folder. Nothing to do.")
             return True
@@ -46,8 +58,29 @@ def run_pipeline(dry_run: bool = False) -> bool:
                     continue
 
                 video_id = youtube_uploader.upload(path, meta)
-                state.mark_processed(v["id"], {"name": v["name"], "youtube_id": video_id, **meta})
+                record = {
+                    "name": v["name"],
+                    "youtube_id": video_id,
+                    "drive_delete_pending": True,
+                    **meta,
+                }
+                try:
+                    state.mark_processed(v["id"], record)
+                except Exception:
+                    # Avoid uploading the same source again if persisting state
+                    # fails immediately after YouTube accepted the upload.
+                    try:
+                        drive_client.move_to_trash(v["id"])
+                    except Exception:
+                        log.exception("Upload succeeded but source cleanup also failed for %s.", v["name"])
+                    raise
                 upload_succeeded = True
+                try:
+                    drive_client.move_to_trash(v["id"])
+                    state.mark_drive_delete_complete(v["id"])
+                    log.info("Moved uploaded source video %s to Drive Trash.", v["name"])
+                except Exception:
+                    log.exception("Uploaded %s but could not move its Drive source to Trash; will retry.", v["name"])
             except Exception:
                 succeeded = False
                 log.exception("Failed on %s (it will be retried next run)", v["name"])
@@ -76,18 +109,18 @@ def main() -> None:
         run_pipeline(dry_run=args.dry_run)
         return
 
-    log.info("Running startup upload pipeline.")
-    run_pipeline()
-
     scheduler = BlockingScheduler(timezone=config.TIMEZONE)
-    scheduler.add_job(
-        run_pipeline,
-        CronTrigger(hour=config.UPLOAD_HOUR, minute=config.UPLOAD_MINUTE, timezone=config.TIMEZONE),
-        misfire_grace_time=3600,
-        coalesce=True,
-    )
-    log.info("Scheduler running. Next run daily at %02d:%02d (%s). Press Ctrl+C to stop.",
-             config.UPLOAD_HOUR, config.UPLOAD_MINUTE, config.TIMEZONE)
+    for run_time in config.UPLOAD_TIMES:
+        hour_text, minute_text = run_time.split(":", maxsplit=1)
+        hour, minute = int(hour_text), int(minute_text)
+        scheduler.add_job(
+            run_pipeline,
+            CronTrigger(hour=hour, minute=minute, timezone=config.TIMEZONE),
+            misfire_grace_time=3600,
+            coalesce=True,
+        )
+    log.info("Scheduler running daily at %s (%s). Press Ctrl+C to stop.",
+             ", ".join(config.UPLOAD_TIMES), config.TIMEZONE)
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):

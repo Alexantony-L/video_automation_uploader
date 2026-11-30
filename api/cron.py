@@ -23,7 +23,7 @@ class handler(BaseHTTPRequestHandler):
                 self._respond(200, {"ok": True, "skipped": "another cron run is active"})
                 return
             try:
-                succeeded = run_pipeline()
+                succeeded = run_pipeline(videos_per_run=1)
             finally:
                 state.release_cron_lock(lock_token)
         except Exception as exc:

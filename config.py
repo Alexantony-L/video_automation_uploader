@@ -19,12 +19,15 @@ DRIVE_FOLDER_ID = os.getenv("DRIVE_FOLDER_ID", "")
 
 # --- YouTube ---
 YOUTUBE_PRIVACY = os.getenv("YOUTUBE_PRIVACY", "public")  # public | unlisted | private
-YOUTUBE_TEST_MODE = os.getenv("YOUTUBE_TEST_MODE", "true").lower() == "true"
+YOUTUBE_TEST_MODE = os.getenv("YOUTUBE_TEST_MODE", "false").lower() == "true"
 YOUTUBE_CATEGORY_ID = os.getenv("YOUTUBE_CATEGORY_ID", "23")  # 23 = Comedy
 
 # --- Scheduling ---
-UPLOAD_HOUR = int(os.getenv("UPLOAD_HOUR", "16"))      # 16 = 4 PM
-UPLOAD_MINUTE = int(os.getenv("UPLOAD_MINUTE", "0"))
+UPLOAD_TIMES = [
+    value.strip()
+    for value in os.getenv("UPLOAD_TIMES", "11:00,16:00").split(",")
+    if value.strip()
+]
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
 VIDEOS_PER_RUN = int(os.getenv("VIDEOS_PER_RUN", "1"))
 

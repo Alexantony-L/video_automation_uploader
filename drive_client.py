@@ -1,6 +1,7 @@
 """List and download videos from a Google Drive folder."""
 import io
 import logging
+import random
 from pathlib import Path
 
 from googleapiclient.discovery import build
@@ -18,7 +19,7 @@ def _service():
 
 
 def list_new_videos(limit: int) -> list[dict]:
-    """Oldest-first list of videos in the folder that were not uploaded yet."""
+    """Randomly choose unprocessed videos from the configured Drive folder."""
     svc = _service()
     query = (
         f"'{config.DRIVE_FOLDER_ID}' in parents "
@@ -41,7 +42,17 @@ def list_new_videos(limit: int) -> list[dict]:
     processed_ids = state.load()
     new = [f for f in files if f["id"] not in processed_ids]
     log.info("Found %d video(s) in folder, %d new.", len(files), len(new))
-    return new[:limit]
+    return random.sample(new, k=min(max(limit, 0), len(new)))
+
+
+def move_to_trash(file_id: str) -> None:
+    """Move a successfully uploaded source video to Drive Trash."""
+    svc = _service()
+    svc.files().update(
+        fileId=file_id,
+        body={"trashed": True},
+        supportsAllDrives=True,
+    ).execute()
 
 
 def download(file: dict) -> Path:

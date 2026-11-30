@@ -105,6 +105,18 @@ def is_processed(file_id: str) -> bool:
 def mark_processed(file_id: str, info: dict) -> None:
     data = load()
     data[file_id] = info
+    _save(data)
+
+
+def mark_drive_delete_complete(file_id: str) -> None:
+    data = load()
+    info = data.get(file_id)
+    if isinstance(info, dict) and info.get("drive_delete_pending"):
+        info["drive_delete_pending"] = False
+        _save(data)
+
+
+def _save(data: dict) -> None:
     serialized = json.dumps(data, indent=2)
     if config.KV_REST_API_URL and config.KV_REST_API_TOKEN:
         _redis_command("set", value=serialized)
