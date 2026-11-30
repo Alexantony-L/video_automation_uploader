@@ -12,11 +12,14 @@ jobs:
       - name: Trigger the protected Vercel pipeline
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
           VERCEL_CRON_URL: ${{ secrets.VERCEL_CRON_URL }}
         run: |
           test -n "$CRON_SECRET"
+          test -n "$VERCEL_PROTECTION_BYPASS"
           test -n "$VERCEL_CRON_URL"
           curl --fail-with-body --silent --show-error \
             --request GET \
             --header "Authorization: Bearer ${CRON_SECRET}" \
+            --header "x-vercel-protection-bypass: ${VERCEL_PROTECTION_BYPASS}" \
             "${VERCEL_CRON_URL%/}/api/cron"

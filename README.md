@@ -104,6 +104,7 @@ Vercel endpoint every five minutes and also supports manual runs from GitHub's
 Actions tab. Add these repository Actions secrets in GitHub:
 
 - `CRON_SECRET` — the same value configured in Vercel
+- `VERCEL_PROTECTION_BYPASS` — create this in Vercel under **Project Settings → Deployment Protection → Protection Bypass for Automation**
 - `VERCEL_CRON_URL` — the production deployment base URL, such as
   `https://your-project.vercel.app` (without `/api/cron`)
 
