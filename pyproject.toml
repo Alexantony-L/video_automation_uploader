@@ -1,2 +1,17 @@
+[project]
+name = "shorts-automation-uploader"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "google-api-python-client>=2.130.0",
+    "google-auth>=2.30.0",
+    "google-auth-oauthlib>=1.2.0",
+    "APScheduler>=3.10,<4",
+    "python-dotenv>=1.0.0",
+    "pydantic>=2.0",
+    "requests>=2.31.0",
+    "imageio-ffmpeg>=0.5.1",
+]
+
 [tool.vercel]
 entrypoint = "api.cron:handler"

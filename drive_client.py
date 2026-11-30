@@ -46,7 +46,10 @@ def list_new_videos(limit: int) -> list[dict]:
 
 def download(file: dict) -> Path:
     svc = _service()
-    dest = config.DOWNLOAD_DIR / f"{file['id']}_{file['name']}"
+    # Drive filenames are user-controlled; keep path separators out of the
+    # destination so a filename cannot write outside the download directory.
+    safe_name = file["name"].replace("/", "_").replace("\\", "_")
+    dest = config.DOWNLOAD_DIR / f"{file['id']}_{safe_name}"
     request = svc.files().get_media(fileId=file["id"])
     with io.FileIO(dest, "wb") as fh:
         downloader = MediaIoBaseDownload(fh, request, chunksize=16 * 1024 * 1024)
